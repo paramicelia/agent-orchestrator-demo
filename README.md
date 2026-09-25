@@ -169,8 +169,8 @@ Production AI assistants almost always need to serve more than one
 brand / segment / contract tier from one codebase. The naive approach
 (if/elses scattered through agents) becomes a maintenance nightmare
 the moment the third tenant lands. The pattern here — a **core shared
-platform layer parameterised by config** — is what the ORIL JD calls
-out explicitly: "designing a core shared platform layer where new
+platform layer parameterised by config** — is what platform-team job descriptions
+often call out explicitly: "designing a core shared platform layer where new
 customers are onboarded via config-driven parameterization (YAML/JSON)
 without code changes."
 
@@ -591,7 +591,9 @@ Coverage by file:
 
 ## Author
 
-Built by **Danilo Polishchuk** as a portfolio piece for AI Agent / ML
-Engineer roles. Other deployed work: a voice loan-application bot in
-production for Hay Credito, a multi-agent bridge that orchestrates 4
-Claude instances, and a RAG support assistant. Reach out via GitHub.
+Built by **Danilo Polishchuk** as an independent portfolio demo of
+agent orchestration and evaluation. Related public demos:
+[support-rag-assistant](https://github.com/paramicelia/support-rag-assistant)
+(RAG with explicit escalation and a separate mock/live evaluation) and
+[web-health-bot](https://github.com/paramicelia/web-health-bot)
+(deterministic-vs-LLM boundary with tests). Reach out via GitHub.
