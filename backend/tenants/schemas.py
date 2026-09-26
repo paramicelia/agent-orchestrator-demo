@@ -2,8 +2,8 @@
 
 A ``TenantConfig`` is the single source of truth for everything the
 supervisor graph reads on a per-tenant basis: persona allow-list, agent
-prompt overrides, model tier, memory retention, and the eval-gate
-thresholds CI uses before promoting a build.
+prompt overrides, model tier, memory retention, and eval thresholds
+(validated here, but not yet read by CI or the eval runner).
 
 The schema is intentionally strict — unknown fields are rejected so a
 typo in a tenant YAML fails loudly at boot instead of silently routing
@@ -90,7 +90,7 @@ class TenantConfig(BaseModel):
         description=(
             "Tier override per coarse role. Recognised keys are 'classifier' "
             "and 'specialist'; recognised values are 'lite' and 'smart'. A "
-            "cost-sensitive tenant can flip both to 'lite' to halve cost."
+            "cost-sensitive tenant can flip both to 'lite' to reduce cost."
         ),
     )
 

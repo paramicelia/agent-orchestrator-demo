@@ -1,10 +1,11 @@
 """Multi-tenancy layer.
 
-The platform is a single shared deployment that serves many customers
-("tenants"). Each tenant's behaviour — which personas are allowed, which
-agents get smart vs. lite tier, what eval thresholds gate a deploy, how
-long memory is retained — is configured by a single YAML file under the
-top-level ``tenants/`` directory. Onboarding a new tenant means dropping
+The platform is designed as a single shared deployment serving many
+customers ("tenants"). Each tenant's behaviour — which personas are
+allowed, which agents get smart vs. lite tier, its eval thresholds
+(validated, not yet enforced), how long memory is retained — is
+configured by a single YAML file under the top-level ``tenants/``
+directory. Onboarding a new tenant means dropping
 in a new YAML and restarting the app. Zero code change.
 
 Public surface

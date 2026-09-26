@@ -134,7 +134,7 @@ in the target tone. The output is written to `final_response`.
 **`neutral` is a no-op short-circuit** — the node returns
 `aggregated_response` verbatim without making an LLM call. This keeps the
 default path cheap; only users who actively pick a persona pay the extra
-8B call (~$0.0001).
+8B call.
 
 Identical factual content is rendered for different audiences without
 re-running the upstream specialists.

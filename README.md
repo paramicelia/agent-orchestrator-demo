@@ -11,7 +11,7 @@
 > - **Tool use / function calling** for action-level workflows
 > - **LangGraph supervisor + intent routing** for multi-agent orchestration
 > - **Long-term memory** (mem0-style, Chroma + sentence-transformers, no paid embeddings)
-> - **Persona adapter** as a context-aware translation step
+> - **Persona adapter** that rewrites the reply for a target audience
 > - **LLM-as-judge eval harness** with a fixed dataset
 > - **LangSmith tracing** (opt-in, graceful no-op without a key)
 > - **Model tiering** between a cheap 8B router and a 70B reasoner
@@ -83,7 +83,7 @@ are documented in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 |---|---|---|
 | Agent orchestration | **LangGraph** (`StateGraph`) | Fan-out / fan-in, conditional edges, typed state |
 | Tool use | **Groq function calling** | OpenAI-compatible protocol |
-| LLM provider | **Groq** | Cheapest 8B + competitive 70B |
+| LLM provider | **Groq** | Serves both tiers (8B and 70B Llama) |
 | Lite tier | `llama-3.1-8b-instant` | Intent routing, memory extraction, persona rewrite |
 | Smart tier | `llama-3.3-70b-versatile` | Specialist agents + aggregator + LLM judge |
 | Long-term memory | **Chroma + sentence-transformers** (default) or **Postgres + pgvector** | Local persistence by default, swap to pgvector with one env var for prod |
@@ -154,21 +154,19 @@ in both backends so a corpus indexed in one is re-ingestible into the other.
 
 ## Multi-tenancy
 
-This is a single shared platform layer that serves many customers
-("tenants") at once. Each tenant's behaviour — persona allow-list,
-which agents run on smart vs. lite tier, per-tenant eval thresholds,
-memory-retention window — is configured by a **YAML file under
-`tenants/`**. Onboarding a new tenant is a YAML-only change: drop a
-file, restart, done. Zero code change.
+One codebase is designed to serve several customers ("tenants"). Each
+tenant's behaviour — persona allow-list, which agents run on smart vs.
+lite tier, per-tenant eval thresholds, memory-retention window — is
+configured by a **YAML file under `tenants/`**. Onboarding a new tenant
+is a YAML-only change: drop a file, restart, done. Zero code change.
 
 ### Why multi-tenancy
 
 Production AI assistants almost always need to serve more than one
 brand / segment / contract tier from one codebase. The naive approach
 (if/elses scattered through agents) becomes a maintenance nightmare
-the moment the third tenant lands. The pattern here is a **core shared
-platform layer parameterised by config**: a new tenant is a YAML file,
-not a code change.
+the moment the third tenant lands. Here the per-tenant differences live
+in **config**: a new tenant is a YAML file, not a code change.
 
 ### Tenant YAML schema
 
@@ -191,7 +189,8 @@ eval_thresholds:
 Full schema (with validators) is in
 [`backend/tenants/schemas.py`](backend/tenants/schemas.py). Unknown
 fields are rejected — a typo fails loudly at boot rather than silently
-mis-routing traffic.
+mis-routing traffic. `eval_thresholds` is validated but not yet read by
+the eval runner or CI, so it does not gate anything today.
 
 The repo ships three reference tenants:
 
@@ -199,7 +198,7 @@ The repo ships three reference tenants:
 |---|---|---|---|---|
 | `acme` | all 5 | smart everywhere | 365 days | Enterprise white-glove |
 | `zenith` | neutral / casual / gen-z | lite classifier + smart specialist | 90 days | Consumer startup, branded `event_agent` prompt |
-| `kids_safe` | elderly-friendly only | all-lite (cost-minimised) | 30 days | School deployments, tightest eval gates |
+| `kids_safe` | elderly-friendly only | all-lite (cost-minimised) | 30 days | Example school tenant, strictest eval thresholds |
 
 ### Onboarding flow
 
@@ -425,19 +424,21 @@ reliability estimate. Summary and table are copied verbatim from
 | t09_persona_genz | persona_rewrite | topic | topic | 1.00 | 2/5 | 1.00 | 6.20/10 |
 | t10_persona_formal | persona_rewrite_tool_use | event | event | 1.00 | 4/5 | 0.80 | 8.20/10 |
 
-> **Inconsistency in the committed file.** The t05 row (4/5 helpfulness,
-> 7.90) does not match the summary above it. The summary (8.3 composite,
-> 4.10 mean helpfulness) corresponds to t05 at 3/5 (6.70); the ten rows
-> as listed give 8.4 and 4.20 under the formula in `eval/run_eval.py`.
-> The per-turn JSON of that run is not committed, so this cannot be
-> resolved from the repo; `make eval` rewrites both from one fresh run.
+> **Inconsistency in the committed file.** The summary (8.3 composite,
+> 4.10 mean helpfulness) does not match the ten rows below it, which
+> give 8.4 and 4.20 under the formula in `eval/run_eval.py`; the
+> summary fits rows in which one turn scored one helpfulness point
+> lower. The README table committed together with this file showed t05
+> at 3/5 (6.70) instead of 4/5 (7.90), which would explain it, but the
+> per-turn JSON of that run is not committed, so this cannot be
+> confirmed from the repo. `make eval` rewrites both from one fresh run.
 
 Tool calls observed per turn are listed at the end of
 [`eval/results.md`](eval/results.md).
 
 ---
 
-## Observability — node-level tracing for multi-step workflows
+## Observability — per-node timing and optional tracing
 
 Two layers ship out of the box, both controlled by
 [`backend/observability.py`](backend/observability.py):
@@ -500,9 +501,9 @@ no-op — local runs and CI never hit the network.
 > once, then check the LangSmith console for the run named
 > `LangGraph` with child runs `intent_classifier` →
 > `topic_agent / people_agent / event_agent` → `aggregator` →
-> `persona_adapt`. See
-> [`screenshots/01-chat-ui.png`](screenshots/01-chat-ui.png) for the local
-> side-panel rendering of `node_latencies`.
+> `persona_adapt`. [`screenshots/01-chat-ui.png`](screenshots/01-chat-ui.png)
+> shows the local chat UI and trace side panel; it was captured before the
+> node-latency breakdown was added.
 
 ---
 
@@ -557,7 +558,7 @@ agent-orchestrator-demo/
 │   ├── judge.py                   ← LLM-as-judge scoring fn
 │   ├── run_eval.py                ← async runner → results.json + .md
 │   └── results.md                 ← latest eval table
-├── tests/                         ← 90+ unit tests, all mocked (incl. pgvector + schema smoke check)
+├── tests/                         ← 90+ unit tests, all LLM calls mocked (incl. pgvector + schema smoke check)
 ├── scripts/smoke_demo.py          ← runnable 3-turn demo
 ├── Dockerfile + docker-compose.yml
 ├── Makefile                       ← make {dev,test,lint,eval,smoke,...}
@@ -572,10 +573,12 @@ agent-orchestrator-demo/
 make test          # or: pytest tests/ -v
 ```
 
-90+ unit tests, all mocked. The eval **smoke** test (`test_eval_smoke.py`)
-runs three hardcoded turns through the graph with a mocked Groq client and
-the mocked judge, validating the full scoring pipeline without touching
-the network. The full LLM-as-judge eval is reserved for `make eval`.
+90+ unit tests; all LLM calls are mocked (the memory tests download the
+public MiniLM embedding model on first run). The eval **smoke** test
+(`test_eval_smoke.py`) runs three hardcoded turns through the graph with a
+mocked Groq client and the mocked judge, validating the full scoring
+pipeline without calling Groq. The full LLM-as-judge eval is reserved for
+`make eval`.
 
 Coverage by file:
 

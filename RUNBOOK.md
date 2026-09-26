@@ -2,9 +2,9 @@
 
 Step-by-step procedures for shipping, operating and recovering the
 agent-orchestrator-demo service. This is a template written for the
-demo: hostnames (`aod.example.com`), cluster, service and pager names are
-placeholders, and the files it points to under `infra/` and `docs/` are
-not in this repo.
+demo: hostnames (`aod.example.com`), the image registry path, cluster,
+service and pager names are placeholders, and the files it points to
+under `infra/` and `docs/` are not in this repo.
 
 ---
 
@@ -30,12 +30,13 @@ gates the next.
 gh run list --branch main --workflow ci.yml --limit 1
 # expected: "completed  success"
 
-# 2.2 Full eval on the shipping commit clears the per-tenant gates.
+# 2.2 Full eval on the shipping commit clears a composite threshold
+#     (a manual check; per-tenant eval_thresholds are not enforced yet).
 #     This is the only step that spends real Groq quota.
 GROQ_API_KEY=$GROQ_API_KEY make eval
 python -c "import json; r = json.load(open('eval/results.json'))
-print('composite', r['summary']['avg_composite'])
-assert r['summary']['avg_composite'] >= 8.0, 'composite below 8.0 — block deploy'"
+print('composite', r['summary']['composite_0_10'])
+assert r['summary']['composite_0_10'] >= 8.0, 'composite below 8.0 — block deploy'"
 
 # 2.3 Smoke test the local container against a real key
 docker build -t agent-orchestrator:smoke .
@@ -273,7 +274,7 @@ these into your APM (Datadog, New Relic, Honeycomb) for per-node breakdowns.
 ### Eval drift detection
 
 Run `make eval` nightly via cron / GitHub scheduled action. Compare
-`results.json.summary.avg_composite` against the previous 7-day rolling
+`results.json.summary.composite_0_10` against the previous 7-day rolling
 mean. Alert if the new score drops by more than 0.5 points.
 
 ### Error rate threshold
