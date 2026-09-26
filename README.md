@@ -2,13 +2,11 @@
 
 [![CI](https://github.com/paramicelia/agent-orchestrator-demo/actions/workflows/ci.yml/badge.svg)](https://github.com/paramicelia/agent-orchestrator-demo/actions/workflows/ci.yml)
 [![Python](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org)
-[![Eval](https://img.shields.io/badge/eval-8.3%2F10-brightgreen.svg)](eval/results.md)
-[![Smoke-eval gate](https://img.shields.io/badge/smoke--eval-gating-blue.svg)](.github/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> A production-shaped **multi-agent chat system** that closes the gap between
-> a toy LangGraph demo and the patterns AI Engineer / ML Engineer job
-> descriptions actually ask for:
+> An independent demo of a **multi-agent chat system** on LangGraph,
+> built with AI assistance. It wires the following into one FastAPI
+> service:
 >
 > - **Tool use / function calling** for action-level workflows
 > - **LangGraph supervisor + intent routing** for multi-agent orchestration
@@ -22,7 +20,7 @@
 
 ## Why this exists
 
-Production assistant products are built from six moving parts:
+The demo splits an assistant into six moving parts:
 
 1. An **intent layer** that decides *which* specialists to wake up.
 2. A pool of **specialist agents** that produce focused suggestions.
@@ -31,10 +29,10 @@ Production assistant products are built from six moving parts:
 5. A **persona adapter** that re-renders the reply for the audience.
 6. A **memory layer** that survives sessions and personalises everything.
 
-This repo implements all six in ~1100 lines of Python, ships them as a
-runnable FastAPI service with a one-page chat UI, **and** provides an
-LLM-as-judge eval harness that scores composite quality at **8.3 / 10** on
-the shipped 10-turn dataset.
+This repo implements all six in Python and ships them as a runnable
+FastAPI service with a one-page chat UI, plus an LLM-as-judge eval
+harness over a fixed 10-turn dataset (the recorded result and its limits
+are under [Eval harness](#eval-harness)).
 
 ---
 
@@ -84,16 +82,16 @@ are documented in [`ARCHITECTURE.md`](ARCHITECTURE.md).
 | Concern | Choice | Why |
 |---|---|---|
 | Agent orchestration | **LangGraph** (`StateGraph`) | Fan-out / fan-in, conditional edges, typed state |
-| Tool use | **Groq function calling** | OpenAI-compatible protocol, sub-second latency |
+| Tool use | **Groq function calling** | OpenAI-compatible protocol |
 | LLM provider | **Groq** | Cheapest 8B + competitive 70B |
 | Lite tier | `llama-3.1-8b-instant` | Intent routing, memory extraction, persona rewrite |
 | Smart tier | `llama-3.3-70b-versatile` | Specialist agents + aggregator + LLM judge |
 | Long-term memory | **Chroma + sentence-transformers** (default) or **Postgres + pgvector** | Local persistence by default, swap to pgvector with one env var for prod |
 | API | **FastAPI** async + Pydantic v2 | Type-safe, OpenAPI for free |
 | Container | Multi-stage **Dockerfile** + `docker-compose.yml` | Reproducible runtime |
-| Eval | **LLM-as-judge** over fixed dataset | Reproducible quality bar, runs locally on demand |
+| Eval | **LLM-as-judge** over a fixed 10-turn dataset | Runs locally on demand (needs a Groq key); not run in CI |
 | Tracing | **LangSmith** (opt-in) | Per-turn graph traces in the cloud, no-op without a key |
-| CI | **GitHub Actions**: ruff + mypy + pytest | Green badge on every push |
+| CI | **GitHub Actions**: ruff + pytest, mypy advisory | Runs on every push and PR to `main`; the mypy step is non-blocking because mypy currently reports type errors |
 
 > **Honest design note:** the official `mem0ai` SDK does not ship a HuggingFace
 > embedder provider, and this repo refuses to pin paid OpenAI embeddings for a
@@ -168,11 +166,9 @@ file, restart, done. Zero code change.
 Production AI assistants almost always need to serve more than one
 brand / segment / contract tier from one codebase. The naive approach
 (if/elses scattered through agents) becomes a maintenance nightmare
-the moment the third tenant lands. The pattern here — a **core shared
-platform layer parameterised by config** — is what platform-team job descriptions
-often call out explicitly: "designing a core shared platform layer where new
-customers are onboarded via config-driven parameterization (YAML/JSON)
-without code changes."
+the moment the third tenant lands. The pattern here is a **core shared
+platform layer parameterised by config**: a new tenant is a YAML file,
+not a code change.
 
 ### Tenant YAML schema
 
@@ -247,11 +243,8 @@ the selected tenant allows.
 ## Operations runbook
 
 Step-by-step deploy / rollback / tenant onboarding / incident-response
-procedures live in [`RUNBOOK.md`](RUNBOOK.md). It's structured so an
-on-call engineer with no prior exposure to this repo can execute
-deploys, rollbacks and common ops tasks without paging the original
-author — directly addressing the "deployment SOPs or runbooks that
-allow others to execute deployments without direct involvement" ask.
+procedures are sketched in [`RUNBOOK.md`](RUNBOOK.md). It is a template:
+the hostnames, cluster, service and pager names in it are placeholders.
 
 ---
 
@@ -310,7 +303,7 @@ function-calling API. Two tools are exposed:
 Schemas live in [`backend/tools/schemas.py`](backend/tools/schemas.py);
 implementations + Pydantic models in [`backend/tools/events.py`](backend/tools/events.py).
 
-**Sample turn from a live eval run:**
+**Sample turn:**
 
 ```text
 User:   Find me a jazz event tonight in New York.
@@ -350,8 +343,7 @@ Pass via `POST /chat`:
 {"user_id":"demo","message":"What should I read?","persona":"gen-z"}
 ```
 
-This closes the JD's **"context-aware translation systems"** ask: same
-factual content, different audience-adapted surface form.
+Same factual content, different audience-adapted surface form.
 
 ---
 
@@ -366,7 +358,7 @@ Metrics:
 - `intent_match` (0..1) — Jaccard between expected vs. actual selected agents
 - `helpfulness` (1..5) — Likert score from `llama-3.3-70b-versatile` judge
 - `groundedness` (0..1) — does the reply use memory and tool output when relevant
-- `composite` — weighted mean, scaled to 0..10 for the README badge
+- `composite` — weighted mean of the three, scaled to 0..10 (formula in `eval/run_eval.py`)
 
 Run locally:
 
@@ -375,17 +367,17 @@ GROQ_API_KEY=gsk_... make eval
 # writes eval/results.json (gitignored) + eval/results.md (committed)
 ```
 
-Current shipped score: **8.3 / 10** composite. CI runs
-`tests/test_eval_smoke.py` with mocked Groq calls instead, so no quota is
-spent in GitHub Actions.
+CI never calls Groq: `tests/test_eval_smoke.py` and
+`tests/test_eval_smoke_ci.py` run the eval plumbing with a mocked client,
+so no quota is spent in GitHub Actions.
 
-### CI gating: smoke-eval
+### CI: schema smoke check on mocked calls
 
-Beyond the standard unit + integration suite, every PR has to clear a
-separate **smoke-eval gate** step in `.github/workflows/ci.yml`:
+Besides the unit tests, CI runs a separate step, a **schema smoke check
+on mocked calls**, defined in `.github/workflows/ci.yml`:
 
 ```yaml
-- name: Smoke-eval gate
+- name: Schema smoke check (mocked calls)
   env:
     GROQ_API_KEY: "test-key-not-used"
   run: pytest tests/test_eval_smoke_ci.py -v
@@ -398,27 +390,50 @@ a fully mocked Groq client and a redirected results path. It asserts:
    contract fields the runner depends on.
 2. `judge_response` returns `{helpfulness: int 1..5, groundedness: float 0..1, reason: str}`.
 3. `run_eval.main()` end-to-end produces a `results.json` whose
-   `summary` + per-turn entries match the schema the README publishes.
+   `summary` + per-turn entries match the expected schema.
 
-This is what makes the eval harness load-bearing — a dataset typo or a
-silent schema regression fails CI before it can ship.
+A dataset typo or a schema regression in the eval harness fails CI. The
+step never calls a model, so it says nothing about answer quality.
 
-### Latest results
+### Recorded results
+
+LLM-judge composite, n=10 turns, 1 run, judge = same model family as
+generator (the judge is `llama-3.3-70b-versatile`, the same model as the
+smart tier that drafts the replies). With ten turns, one run and a
+same-family judge, read it as a rough signal, not a quality or
+reliability estimate. Summary and table are copied verbatim from
+[`eval/results.md`](eval/results.md):
+
+- **Composite score:** 8.3 / 10
+- **Intent match (mean):** 0.82
+- **Helpfulness (mean):** 4.10 / 5
+- **Groundedness (mean):** 0.96
+- **Turns scored:** 10
+- **Judge model:** `llama-3.3-70b-versatile`
+- **Run wall-time:** 48.8s
 
 | ID | Category | Expected | Actual | Intent | Helpful | Ground | Composite |
 |---|---|---|---|---|---|---|---|
-| t01 | single_intent_tool_use | event | event | 1.00 | 5/5 | 1.00 | 10.00/10 |
-| t02 | single_intent | topic | topic | 1.00 | 5/5 | 1.00 | 10.00/10 |
-| t03 | single_intent | people | people | 1.00 | 4/5 | 1.00 | 8.80/10 |
-| t04 | multi_intent | event, people | event | 0.50 | 4/5 | 1.00 | 7.50/10 |
-| t05 | multi_intent | topic, people, event | event, people | 0.67 | 3/5 | 1.00 | 6.70/10 |
-| t06 | ambiguous | topic | topic, event | 0.50 | 4/5 | 1.00 | 7.50/10 |
-| t07 | off_topic_safe_fallback | topic | topic | 1.00 | 5/5 | 1.00 | 10.00/10 |
-| t08 | memory_grounded | event | event, topic | 0.50 | 5/5 | 0.80 | 8.20/10 |
-| t09 | persona_rewrite | topic | topic | 1.00 | 2/5 | 1.00 | 6.20/10 |
-| t10 | persona_rewrite_tool_use | event | event | 1.00 | 4/5 | 0.80 | 8.20/10 |
+| t01_event_simple | single_intent_tool_use | event | event | 1.00 | 5/5 | 1.00 | 10.00/10 |
+| t02_topic_simple | single_intent | topic | topic | 1.00 | 5/5 | 1.00 | 10.00/10 |
+| t03_people_simple | single_intent | people | people | 1.00 | 4/5 | 1.00 | 8.80/10 |
+| t04_multi_event_people | multi_intent | event, people | event | 0.50 | 4/5 | 1.00 | 7.50/10 |
+| t05_multi_all | multi_intent | topic, people, event | event, people | 0.67 | 4/5 | 1.00 | 7.90/10 |
+| t06_ambiguous | ambiguous | topic | topic, event | 0.50 | 4/5 | 1.00 | 7.50/10 |
+| t07_offtopic | off_topic_safe_fallback | topic | topic | 1.00 | 5/5 | 1.00 | 10.00/10 |
+| t08_memory_grounded | memory_grounded | event | event, topic | 0.50 | 5/5 | 0.80 | 8.20/10 |
+| t09_persona_genz | persona_rewrite | topic | topic | 1.00 | 2/5 | 1.00 | 6.20/10 |
+| t10_persona_formal | persona_rewrite_tool_use | event | event | 1.00 | 4/5 | 0.80 | 8.20/10 |
 
-Full per-turn breakdown including tool calls and judge reasoning: [`eval/results.md`](eval/results.md).
+> **Inconsistency in the committed file.** The t05 row (4/5 helpfulness,
+> 7.90) does not match the summary above it. The summary (8.3 composite,
+> 4.10 mean helpfulness) corresponds to t05 at 3/5 (6.70); the ten rows
+> as listed give 8.4 and 4.20 under the formula in `eval/run_eval.py`.
+> The per-turn JSON of that run is not committed, so this cannot be
+> resolved from the repo; `make eval` rewrites both from one fresh run.
+
+Tool calls observed per turn are listed at the end of
+[`eval/results.md`](eval/results.md).
 
 ---
 
@@ -497,7 +512,7 @@ A representative 4-turn session showing the full stack:
 
 | Turn | User message | Persona | Agents fired | Tools called | What it shows |
 |---|---|---|---|---|---|
-| 1 | "Find me a jazz event tonight in New York." | neutral | event | `search_events(query=jazz, location=New York)` | Tool use grounds reply in real catalogue data |
+| 1 | "Find me a jazz event tonight in New York." | neutral | event | `search_events(query=jazz, location=New York)` | Tool use grounds the reply in the stub catalogue |
 | 2 | "Book the first one." | neutral | event | `book_event(event_id=evt_jazz_001, ...)` | Action-level workflow — confirmation code |
 | 3 | "Who from my circle would enjoy that?" | casual | people | – | Memory recall + persona rewrite (casual tone) |
 | 4 | "Summarise everything for my grandparents." | elderly-friendly | topic | – | Same content, simpler audience-adapted phrasing |
@@ -542,11 +557,11 @@ agent-orchestrator-demo/
 │   ├── judge.py                   ← LLM-as-judge scoring fn
 │   ├── run_eval.py                ← async runner → results.json + .md
 │   └── results.md                 ← latest eval table
-├── tests/                         ← 90+ unit tests, all mocked (incl. pgvector + smoke-eval gate)
+├── tests/                         ← 90+ unit tests, all mocked (incl. pgvector + schema smoke check)
 ├── scripts/smoke_demo.py          ← runnable 3-turn demo
 ├── Dockerfile + docker-compose.yml
 ├── Makefile                       ← make {dev,test,lint,eval,smoke,...}
-└── .github/workflows/ci.yml       ← ruff + mypy + pytest
+└── .github/workflows/ci.yml       ← ruff + pytest (+ advisory mypy)
 ```
 
 ---
@@ -575,7 +590,11 @@ Coverage by file:
 - `test_persona_adapter.py` — neutral no-op + each persona rewrite.
 - `test_observability.py` — LangSmith init gating + `traceable_node` latency injection.
 - `test_eval_smoke.py` — end-to-end scoring with mocked Groq.
-- `test_eval_smoke_ci.py` — **CI gating step** — dataset schema + judge contract + run_eval results.json schema.
+- `test_eval_smoke_ci.py` — schema smoke check on mocked calls (its own CI step) — dataset schema + judge contract + run_eval results.json schema.
+
+Type checking: `make typecheck` runs mypy. In CI the mypy step is
+advisory (`continue-on-error: true`): mypy currently reports type errors,
+so it does not block the build.
 
 ---
 
@@ -591,8 +610,9 @@ Coverage by file:
 
 ## Author
 
-Built by **Danilo Polishchuk** as an independent portfolio demo of
-agent orchestration and evaluation. Related public demos:
+Built by **Danilo Polishchuk**, with AI assistance, as an independent
+demo of LangGraph agent orchestration and evaluation. It is a demo, not
+a production system. Related public demos:
 [support-rag-assistant](https://github.com/paramicelia/support-rag-assistant)
 (RAG with explicit escalation and a separate mock/live evaluation) and
 [web-health-bot](https://github.com/paramicelia/web-health-bot)

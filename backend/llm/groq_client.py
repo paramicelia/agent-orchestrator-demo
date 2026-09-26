@@ -4,8 +4,7 @@ Model tiering rationale
 -----------------------
 Lightweight tasks (intent classification, simple routing decisions, schema
 extraction) should run on the cheap, fast 8B model. Reasoning-heavy tasks
-(agent responses, summarisation, planning) get the 70B model. Routing this
-explicitly cuts cost by ~10x without quality loss on simple tasks.
+(agent responses, summarisation, planning) get the 70B model.
 """
 
 from __future__ import annotations

@@ -11,7 +11,7 @@ help:
 	@echo "  typecheck  mypy backend/"
 	@echo "  eval       python -m eval.run_eval  (needs real GROQ_API_KEY)"
 	@echo "  smoke      python scripts/smoke_demo.py  (needs real GROQ_API_KEY)"
-	@echo "  serve      production-shaped uvicorn run"
+	@echo "  serve      uvicorn without reload, 2 workers"
 	@echo "  docker     docker compose up --build"
 	@echo "  clean      remove caches"
 

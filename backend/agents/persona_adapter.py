@@ -1,9 +1,8 @@
 """Persona adapter — rewrites the aggregated reply in a target tone.
 
-This node demonstrates the "context-aware translation systems" pattern the
-target JD asks for: same factual content, different audience-adapted
-surface form. It runs on the cheap 8B tier because the rewrite is mostly
-mechanical.
+This node keeps the same factual content and renders it in a different,
+audience-adapted surface form. It runs on the cheap 8B tier because the
+rewrite is mostly mechanical.
 """
 
 from __future__ import annotations

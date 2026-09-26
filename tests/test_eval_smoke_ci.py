@@ -1,11 +1,13 @@
-"""CI gating eval — runs the full eval framework end-to-end with mocked Groq.
+"""Schema smoke check on mocked calls — runs the eval framework end-to-end
+with a mocked Groq client.
 
-This file is wired into ``.github/workflows/ci.yml`` as its OWN gating step
+This file is wired into ``.github/workflows/ci.yml`` as its own step
 (after ``pytest tests/``). Every check here uses canned Groq responses, so
-the gate is free to run on every PR — no quota burn.
+it is free to run on every PR — no quota burn. It checks structure only;
+it does not call a model and does not measure answer quality.
 
-What this gate validates
-------------------------
+What this check validates
+-------------------------
 
 1. **Dataset schema is intact.** ``eval/dataset.json`` parses, has at least
    10 turns, and every turn has the contract fields the runner depends on.
@@ -14,9 +16,9 @@ What this gate validates
    on canned input.
 3. **End-to-end ``run_eval.main()`` works.** With a mocked Groq client, the
    runner produces a ``results.json`` whose summary + per-turn entries
-   match the schema the README claims is shipped.
+   match the expected schema.
 
-If this file goes red, merging is blocked even if the unit tests pass.
+If this file goes red, the CI job fails even if the unit tests pass.
 """
 
 from __future__ import annotations

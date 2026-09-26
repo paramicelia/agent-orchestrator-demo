@@ -136,8 +136,7 @@ in the target tone. The output is written to `final_response`.
 default path cheap; only users who actively pick a persona pay the extra
 8B call (~$0.0001).
 
-The pattern closes the JD's "context-aware translation systems" ask:
-identical factual content rendered for different audiences without
+Identical factual content is rendered for different audiences without
 re-running the upstream specialists.
 
 ---
@@ -305,19 +304,3 @@ so tracing is dormant in CI and any local run without `.env` set up.
 | `save_memory` extract fails          | Trace logs the failure, turn still returns to the user     |
 | Chroma directory missing             | `PersistentClient` creates it on first call                |
 | LangSmith key absent                 | `init_tracing()` returns False, no callback manager change |
-
----
-
-## 10. What this maps to on the JD
-
-> Building production-grade, low-latency, multi-agent solutions on top of an
-> orchestration framework (LangGraph, AutoGen, Google ADK).
-> Action-level chatbots executing workflows.
-> Context-aware translation systems.
-> Designing intent recognition logic.
-> Long-term memory + RAG.
-> Deploying ML features to production with measurable results.
-> Async services with FastAPI.
-> Docker + observability + CI.
-
-Each row above is one folder in this repo.

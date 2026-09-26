@@ -28,20 +28,23 @@ jobs:
       - name: Ruff lint
         run: ruff check .
 
-      - name: Mypy
+      # Advisory: mypy currently reports type errors, so this step does not
+      # block the build.
+      - name: Mypy (advisory, non-blocking)
         run: mypy backend/ --ignore-missing-imports
         continue-on-error: true
 
-      - name: Pytest (unit + integration, excluding smoke-eval gate)
+      - name: Pytest (excluding the schema smoke check)
         env:
           GROQ_API_KEY: "test-key-not-used"
         run: pytest tests/ -v --ignore=tests/test_eval_smoke_ci.py
 
-      # Gating step: runs the full eval framework end-to-end with mocked
-      # Groq + a redirected results file. Validates dataset schema, judge
-      # contract, and the results.json schema on every PR. No real Groq
-      # quota is spent here — see tests/test_eval_smoke_ci.py docstring.
-      - name: Smoke-eval gate
+      # Schema smoke check on mocked calls: runs the eval framework end-to-end
+      # with a mocked Groq client and a redirected results file. Validates the
+      # dataset schema, the judge contract and the results.json schema; it
+      # does not call a model or measure answer quality. No Groq quota is
+      # spent here — see tests/test_eval_smoke_ci.py docstring.
+      - name: Schema smoke check (mocked calls)
         env:
           GROQ_API_KEY: "test-key-not-used"
         run: pytest tests/test_eval_smoke_ci.py -v

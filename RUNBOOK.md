@@ -1,9 +1,10 @@
 # Operations Runbook
 
 Step-by-step procedures for shipping, operating and recovering the
-agent-orchestrator-demo service in production. Each section is written
-so an on-call engineer who has never touched this repo before can
-execute it without paging the original author.
+agent-orchestrator-demo service. This is a template written for the
+demo: hostnames (`aod.example.com`), cluster, service and pager names are
+placeholders, and the files it points to under `infra/` and `docs/` are
+not in this repo.
 
 ---
 
@@ -110,7 +111,7 @@ If 4.1 or 4.2 fails, go straight to **Section 5 (Rollback)**.
 Trip the rollback when ANY of these is true within the first 15 minutes
 post-deploy:
 
-- P95 turn latency > 2000ms (was sub-1500ms before)
+- P95 turn latency > 2000ms
 - 5xx rate > 1% over a 5-minute window
 - Average eval composite score drops by > 0.5 points vs. previous run
 - A user-reported reproducible regression
@@ -181,8 +182,9 @@ Open a PR with the new YAML. CI runs:
 - `ruff` — catches accidental Python in the YAML directory
 - `pytest tests/test_tenants.py` — validates all YAMLs against the
   `TenantConfig` schema and asserts loader behaviour
-- Smoke-eval gate — confirms the eval framework still scores >= the
-  tenant's `eval_thresholds`
+- Schema smoke check on mocked calls — confirms the eval dataset, judge
+  contract and results schema still hold; it does not call a model and
+  does not check scores against the tenant's `eval_thresholds`
 
 A red CI is your first signal something is off. Read the failure
 output — `TenantConfig` validation errors are explicit

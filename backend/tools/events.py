@@ -4,7 +4,7 @@ These are deliberately deterministic stubs (no external API) so:
 
 1. CI can run them without any network.
 2. The eval harness gets reproducible behaviour for groundedness scoring.
-3. Recruiters can run the demo end-to-end without third-party credentials.
+3. Anyone can run the demo end-to-end without third-party credentials.
 
 In production these would back onto a real events provider (Ticketmaster /
 Eventbrite / Foursquare) but the calling convention from the agent's POV

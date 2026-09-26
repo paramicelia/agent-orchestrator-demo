@@ -14,8 +14,7 @@ Two concerns live in this module:
        the ``AgentState`` ("agent:topic produced 412 chars in 1820ms")
 
 This gives the demo node-level observability for multi-step AI workflows
-which the JD asks for ("distributed tracing or node-level observability to
-diagnose complex bottlenecks") without forcing a cloud dependency.
+without forcing a cloud dependency.
 """
 
 from __future__ import annotations

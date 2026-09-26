@@ -15,7 +15,7 @@ The overall score is the mean of:
 * ``helpfulness``   (normalised 1-5 → 0..1, weight 2)
 * ``groundedness``  (0..1, weight 1)
 
-Composite ranges 0..1; we also publish a 0..10 score for the README badge.
+Composite ranges 0..1; we also publish a 0..10 score.
 """
 
 from __future__ import annotations
