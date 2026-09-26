@@ -176,7 +176,7 @@ python -m backend.tenants.loader --validate tenants/newco.yaml
 python -m backend.tenants.loader --validate tenants/
 ```
 
-### 3. PR + CI eval pass
+### 3. PR + CI checks
 
 Open a PR with the new YAML. CI runs:
 
