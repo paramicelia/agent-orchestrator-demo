@@ -21,7 +21,7 @@ jobs:
 
       # CPU-only torch: the default Linux wheel pulls ~3 GB of CUDA libraries that
       # these GPU-less runners never load. No pip cache: GitHub evicts it after 7
-      # idle days, so most runs here started cold anyway.
+      # idle days, and this repo is often idle for longer.
       - name: Install dependencies
         run: |
           python -m pip install uv==0.13.1
